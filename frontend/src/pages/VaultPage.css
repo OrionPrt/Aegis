@@ -554,6 +554,17 @@
     word-break: break-all;
 }
 
+/* Valeur longue gardée sur une ligne : elle défile, les boutons restent en place. */
+.field-scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    word-break: normal;
+}
+
+.field-scroll::-webkit-scrollbar { height: 4px; }
+
 .field-link {
     font-size: var(--text-xs);
     color: var(--accent);

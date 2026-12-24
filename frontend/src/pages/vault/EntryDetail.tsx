@@ -163,7 +163,7 @@ function LoginDetail({ entry, copied, copyToClipboard }: CopyableProps & { entry
         <>
             <Field label="Identifiant">
                 <div className="field-value-row">
-                    <span className="field-mono">{entry.username}</span>
+                    <span className="field-mono field-scroll">{entry.username}</span>
                     <CopyButton field="user" label="l'identifiant" value={entry.username ?? ""} copied={copied} copyToClipboard={copyToClipboard} />
                 </div>
             </Field>
