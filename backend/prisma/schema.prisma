@@ -55,6 +55,10 @@ model Session {
   // délai de grâce signale un refresh token volé et rejoué (session révoquée).
   previousLookupToken String?  @unique
   rotatedAt        DateTime?
+  // Client qui a ouvert la session. @ignore : le client Prisma ne lit ni
+  // n'écrit la colonne tant que la migration n'est pas appliquée en
+  // production ; à retirer avec le code qui s'en sert.
+  client           SessionClient @default(WEB) @ignore
   userAgent        String?   // "Chrome 124 / macOS"
   ipAddress        String?
   lastUsedAt       DateTime  @default(now())
@@ -62,6 +66,11 @@ model Session {
   expiresAt        DateTime  // TTL explicite - nettoyage facile
 
   @@index([userId])
+}
+
+enum SessionClient {
+  WEB
+  EXTENSION
 }
 
 // Toutes les actions sensibles sont tracées ici
