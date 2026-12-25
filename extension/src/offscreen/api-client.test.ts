@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { UserFacingError } from "../shared/errors";
+import { ApiError } from "../shared/errors";
 import { createApiClient } from "./api-client";
 
 const api = createApiClient("https://aegis.test");
@@ -46,9 +46,16 @@ describe("createApiClient", () => {
         expect(fetchMock.mock.calls[0][0]).toBe("https://aegis.test/api/auth/salt?email=a%2Bb%40c.fr");
     });
 
+    test("exchanges the refresh token in the body, like the server expects from the extension", async () => {
+        const fetchMock = stubFetch(200, { accessToken: "a2", refreshToken: "r2", expiresAt: 1, email: "a@b.fr" });
+        await expect(api.refresh("r1")).resolves.toEqual({ accessToken: "a2", refreshToken: "r2" });
+        expect(fetchMock.mock.calls[0][0]).toBe("https://aegis.test/api/auth/refresh");
+        expect(sentBody(fetchMock)).toEqual({ refreshToken: "r1" });
+    });
+
     test("shows the server message when a request is refused", async () => {
         stubFetch(401, { message: "Identifiants incorrects." });
-        await expect(api.fetchSalt("a@b.fr")).rejects.toThrow(new UserFacingError("Identifiants incorrects."));
+        await expect(api.fetchSalt("a@b.fr")).rejects.toEqual(new ApiError("Identifiants incorrects.", 401));
     });
 
     test.each([[200, []], [200, { accessToken: "access" }], [502, "<html>"]])(

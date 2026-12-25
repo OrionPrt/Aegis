@@ -1,7 +1,7 @@
 /**
  * Messages entre les trois contextes de l'extension :
  *
- *   popup ──► offscreen        déverrouiller, verrouiller, lire l'état
+ *   popup ──► offscreen        déverrouiller, verrouiller, lire l'état, copier
  *   popup, offscreen ──► background   ce que seul le service worker peut faire
  *   offscreen ──► popup        changement d'état
  *
@@ -10,12 +10,15 @@
  */
 
 import { UserFacingError, reportError } from "./errors";
-import type { RememberedAccount, VaultStatus } from "./status";
+import type { CopyableField, RememberedAccount, VaultStatus } from "./status";
 
 export type VaultRequest =
     | { type: "status" }
+    | { type: "sync" }
     | { type: "unlock"; email: string; password: string }
     | { type: "lock" };
+
+export interface CopyRequest { type: "copy"; loginId: string; field: CopyableField; }
 
 export type BackgroundRequest =
     | { type: "ensure-offscreen" }
@@ -26,7 +29,7 @@ export type BackgroundRequest =
 export interface StatusChanged { type: "status-changed"; status: VaultStatus; }
 
 interface Requests {
-    offscreen:  VaultRequest;
+    offscreen:  VaultRequest | CopyRequest;
     background: BackgroundRequest;
     popup:      StatusChanged;
 }
@@ -76,9 +79,14 @@ async function send<T extends Target>(target: T, request: Requests[T]): Promise<
     return reply.value;
 }
 
-/** Les trois demandes au coffre répondent par son état à jour. */
+/** Ces demandes répondent par l'état à jour du coffre. */
 export async function askVault(request: VaultRequest): Promise<VaultStatus> {
     return await send("offscreen", request) as VaultStatus;
+}
+
+/** Le document offscreen écrit lui-même dans le presse-papiers. */
+export async function copyField(loginId: string, field: CopyableField): Promise<void> {
+    await send("offscreen", { type: "copy", loginId, field });
 }
 
 export async function ensureOffscreen(): Promise<void> {

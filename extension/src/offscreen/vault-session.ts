@@ -6,9 +6,10 @@
 
 import { decryptVault, deriveKeys, type DerivedKeys } from "../../../frontend/src/lib/crypto";
 import { EMPTY_VAULT, type VaultData } from "../../../frontend/src/lib/vault-format";
-import { UserFacingError } from "../shared/errors";
-import type { RememberedAccount, VaultStatus } from "../shared/status";
+import { ApiError, UserFacingError } from "../shared/errors";
+import type { CopyableField, RememberedAccount, VaultStatus } from "../shared/status";
 import type { ApiClient, ExtensionSession, SaltResponse } from "./api-client";
+import { listLogins, readField } from "./logins";
 
 /** Sans utiliser l'extension pendant ce délai : verrouillage (comme le site). */
 export const IDLE_LOCK_MS = 10 * 60_000;
@@ -32,20 +33,38 @@ export interface VaultSession {
     /** Lire l'état compte comme une utilisation : le popup le fait en s'ouvrant. */
     status(): VaultStatus;
     unlock(email: string, password: string): Promise<VaultStatus>;
+    /**
+     * Relit le coffre sur le serveur. Verrouille si la session n'existe plus
+     * (révoquée depuis le site, mot de passe changé) ; hors ligne, lève une
+     * erreur et garde le coffre déjà lu.
+     */
+    sync(): Promise<VaultStatus>;
+    /** Valeur à copier. La lire compte comme une utilisation. */
+    read(loginId: string, field: CopyableField): Promise<string>;
     lock(): Promise<VaultStatus>;
     lockIfIdle(): void;
 }
 
-type State =
-    | { kind: "locked" }
-    | { kind: "unlocking" }
-    | { kind: "unlocked"; email: string; session: ExtensionSession; vault: VaultData };
+interface Unlocked {
+    kind: "unlocked";
+    email: string;
+    session: ExtensionSession;
+    keys: DerivedKeys;
+    vault: VaultData;
+}
+type State = { kind: "locked" } | { kind: "unlocking" } | Unlocked;
+
+const HTTP_UNAUTHORIZED = 401;
+
+function isUnauthorized(err: unknown): boolean {
+    return err instanceof ApiError && err.status === HTTP_UNAUTHORIZED;
+}
 
 const LOCKED: State = { kind: "locked" };
 
 function describe(state: State): VaultStatus {
     if (state.kind !== "unlocked") return { state: state.kind };
-    return { state: "unlocked", email: state.email, entryCount: state.vault.entries.length };
+    return { state: "unlocked", email: state.email, logins: listLogins(state.vault) };
 }
 
 async function deriveAccountKeys(password: string, email: string, salt: SaltResponse): Promise<DerivedKeys> {
@@ -126,7 +145,7 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
             checkNotCancelled();
 
             lastUsedAt = now();
-            setState({ kind: "unlocked", email, session, vault });
+            setState({ kind: "unlocked", email, session, keys, vault });
             return describe(state);
         } catch (err) {
             if (isCurrent()) setState(LOCKED);
@@ -135,7 +154,65 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
         }
     }
 
+    /** Le coffre ouvert par cette session, ou null s'il a été verrouillé depuis. */
+    function opened(sessionId: string): Unlocked | null {
+        return state.kind === "unlocked" && state.session.sessionId === sessionId ? state : null;
+    }
+
+    async function renewSession({ session }: Unlocked): Promise<ExtensionSession> {
+        const renewed = { ...session, ...await api.refresh(session.refreshToken) };
+        const current = opened(session.sessionId);
+        if (!current) {
+            // Verrouillé entre-temps, avec un jeton que l'échange a périmé.
+            await closeSession(renewed);
+            throw new UserFacingError("Le coffre est verrouillé.");
+        }
+        state = { ...current, session: renewed };
+        return renewed;
+    }
+
+    async function fetchLatestVault(from: Unlocked): Promise<VaultData> {
+        try {
+            return await openVault(from.session, from.keys);
+        } catch (err) {
+            if (!isUnauthorized(err)) throw err;
+        }
+        // Jeton d'accès expiré (15 min), ou session révoquée : le refresh tranche.
+        return openVault(await renewSession(from), from.keys);
+    }
+
+    async function performSync(): Promise<VaultStatus> {
+        lockIfIdle();
+        if (state.kind !== "unlocked") return describe(state);
+        const { sessionId } = state.session;
+        try {
+            const vault = await fetchLatestVault(state);
+            const current = opened(sessionId);
+            if (current) setState({ ...current, vault });
+            return describe(state);
+        } catch (err) {
+            if (!isUnauthorized(err) || !opened(sessionId)) throw err;
+            // L'id reste mémorisé : après une réponse de renouvellement perdue,
+            // la session existe encore, et la prochaine connexion la remplacera.
+            setState(LOCKED);
+            throw new UserFacingError("Votre session a été fermée. Déverrouillez à nouveau le coffre.");
+        }
+    }
+
+    // Une seule à la fois : un refresh token ne s'échange qu'une fois.
+    let syncing: Promise<VaultStatus> | null = null;
+
     return {
+        sync() {
+            syncing ??= performSync().finally(() => { syncing = null; });
+            return syncing;
+        },
+        async read(loginId, field) {
+            lockIfIdle();
+            if (state.kind !== "unlocked") throw new UserFacingError("Le coffre est verrouillé.");
+            lastUsedAt = now();
+            return readField(state.vault, loginId, field, now());
+        },
         status() {
             lockIfIdle();
             lastUsedAt = now();

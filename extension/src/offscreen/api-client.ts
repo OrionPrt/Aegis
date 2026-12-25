@@ -5,7 +5,7 @@
  */
 
 import type { EncryptedPayload } from "../../../frontend/src/lib/crypto";
-import { UserFacingError } from "../shared/errors";
+import { ApiError, UserFacingError } from "../shared/errors";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -17,15 +17,20 @@ export interface LoginRequest {
     previousSessionId: string | null;
 }
 
-export interface ExtensionSession {
+export interface SessionTokens {
     accessToken: string;
     refreshToken: string;
+}
+
+export interface ExtensionSession extends SessionTokens {
     sessionId: string;
 }
 
 export interface ApiClient {
     fetchSalt(email: string): Promise<SaltResponse>;
     login(request: LoginRequest): Promise<ExtensionSession>;
+    /** Échange le refresh token, à usage unique, contre une nouvelle paire. */
+    refresh(refreshToken: string): Promise<SessionTokens>;
     /** null : le compte n'a encore rien enregistré. */
     fetchVault(accessToken: string): Promise<EncryptedPayload | null>;
     logout(refreshToken: string): Promise<void>;
@@ -37,8 +42,10 @@ function isJson(value: unknown): value is Json {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const UNEXPECTED_RESPONSE_MESSAGE = "Réponse inattendue d'Aegis. Réessayez plus tard.";
+
 function unexpectedResponse(): UserFacingError {
-    return new UserFacingError("Réponse inattendue d'Aegis. Réessayez plus tard.");
+    return new UserFacingError(UNEXPECTED_RESPONSE_MESSAGE);
 }
 
 function text(body: Json, key: string): string {
@@ -70,8 +77,8 @@ export function createApiClient(origin: string): ApiClient {
 
         const body: unknown = await response.json().catch(() => null);
         if (!response.ok) {
-            const message = isJson(body) && typeof body.message === "string" ? body.message : null;
-            throw message ? new UserFacingError(message) : unexpectedResponse();
+            const message = isJson(body) && typeof body.message === "string" ? body.message : UNEXPECTED_RESPONSE_MESSAGE;
+            throw new ApiError(message, response.status);
         }
         if (!isJson(body)) throw unexpectedResponse();
         return body;
@@ -93,6 +100,11 @@ export function createApiClient(origin: string): ApiClient {
                 refreshToken: text(body, "refreshToken"),
                 sessionId:    text(body, "sessionId"),
             };
+        },
+
+        async refresh(refreshToken) {
+            const body = await request("/auth/refresh", { body: { refreshToken } });
+            return { accessToken: text(body, "accessToken"), refreshToken: text(body, "refreshToken") };
         },
 
         async fetchVault(accessToken) {

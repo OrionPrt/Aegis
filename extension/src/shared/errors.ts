@@ -8,6 +8,16 @@ export class UserFacingError extends Error {
     }
 }
 
+/** Refus du serveur. */
+export class ApiError extends UserFacingError {
+    readonly status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = "ApiError";
+        this.status = status;
+    }
+}
+
 /** Texte à afficher ; le détail d'une erreur imprévue va dans la console. */
 export function reportError(err: unknown): string {
     if (err instanceof UserFacingError) return err.message;
