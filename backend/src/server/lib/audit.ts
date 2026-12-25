@@ -5,7 +5,7 @@
  * ╚═══════════════════════════════════════════════════════╝
  */
 
-import type { AuditAction, Prisma } from "@prisma/client";
+import type { AuditAction, Prisma, SessionClient } from "@prisma/client";
 import type { FastifyRequest } from "fastify";
 import crypto from "node:crypto";
 import { isIP } from "node:net";
@@ -131,12 +131,14 @@ export async function logAudit(
 /**
  * Crée une nouvelle session pour un utilisateur.
  * Supprime les sessions expirées et limite à MAX_SESSIONS actives.
- * Retourne le refresh token en clair (à envoyer dans le cookie httpOnly) et
- * l'id de la session, porté par l'access token (claim `sid`).
+ * Retourne le refresh token en clair (à envoyer dans le cookie httpOnly, ou
+ * dans le corps de la réponse pour l'extension) et l'id de la session, porté
+ * par l'access token (claim `sid`).
  */
 export async function createSession(
     userId: string,
-    req: FastifyRequest
+    req: FastifyRequest,
+    client: SessionClient = "WEB"
 ): Promise<{ refreshToken: string; sessionId: string }> {
     const { token: refreshToken, lookupToken, secretToken } = generateRefreshToken();
     const refreshHash  = await bcrypt.hash(secretToken, BCRYPT_ROUNDS);
@@ -164,6 +166,7 @@ export async function createSession(
     const session = await prisma.session.create({
         data: {
             userId,
+            client,
             lookupToken,
             refreshTokenHash: refreshHash,
             userAgent:        getUserAgent(req),
@@ -186,8 +189,16 @@ export async function createSession(
  * Un token qui correspond à l'AVANT-dernière rotation d'une session est un
  * token déjà échangé : passé REFRESH_REUSE_GRACE_MS, c'est un vol rejoué et
  * la session est révoquée (le voleur comme la victime doivent se reconnecter).
+ *
+ * `client` est le canal par lequel le token est arrivé : un token du site
+ * n'est jamais accepté dans un corps de requête, ni celui de l'extension dans
+ * un cookie. Le cookie httpOnly ne peut donc pas s'échanger contre un token
+ * lisible en JavaScript.
  */
-export async function validateRefreshToken(rawToken: string): Promise<ActiveSession | null> {
+export async function validateRefreshToken(
+    rawToken: string,
+    client: SessionClient = "WEB"
+): Promise<ActiveSession | null> {
     const parsed = parseRefreshToken(rawToken);
     if (!parsed) return null;
 
@@ -200,7 +211,7 @@ export async function validateRefreshToken(rawToken: string): Promise<ActiveSess
         await revokeOnReplay(parsed.lookupToken);
         return null;
     }
-    if (isExpired(session)) return null;
+    if (session.client !== client || isExpired(session)) return null;
 
     // Vérification cryptographique du secret
     const match = await bcrypt.compare(parsed.secretToken, session.refreshTokenHash);
@@ -280,6 +291,14 @@ export async function revokeSession(sessionId: string): Promise<void> {
 }
 
 /**
+ * Révoque la session précédente de l'extension, qu'elle nomme en se
+ * reconnectant. Sans effet sur une session du site ou d'un autre compte.
+ */
+export async function revokeExtensionSession(sessionId: string, userId: string): Promise<void> {
+    await prisma.session.deleteMany({ where: { id: sessionId, userId, client: "EXTENSION" } });
+}
+
+/**
  * Révoque toutes les sessions d'un utilisateur (déconnexion globale).
  */
 export async function revokeAllSessions(userId: string): Promise<void> {
@@ -296,6 +315,7 @@ export async function getUserSessions(userId: string) {
         orderBy: { lastUsedAt: "desc" },
         select: {
             id:          true,
+            client:      true,
             userAgent:   true,
             ipAddress:   true,
             lastUsedAt:  true,

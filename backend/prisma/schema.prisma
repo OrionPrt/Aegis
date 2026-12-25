@@ -55,10 +55,9 @@ model Session {
   // délai de grâce signale un refresh token volé et rejoué (session révoquée).
   previousLookupToken String?  @unique
   rotatedAt        DateTime?
-  // Client qui a ouvert la session. @ignore : le client Prisma ne lit ni
-  // n'écrit la colonne tant que la migration n'est pas appliquée en
-  // production ; à retirer avec le code qui s'en sert.
-  client           SessionClient @default(WEB) @ignore
+  // Client qui a ouvert la session : son refresh token n'est accepté que par
+  // le canal de ce client (cookie pour le site, corps pour l'extension).
+  client           SessionClient @default(WEB)
   userAgent        String?   // "Chrome 124 / macOS"
   ipAddress        String?
   lastUsedAt       DateTime  @default(now())

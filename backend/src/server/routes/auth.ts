@@ -17,6 +17,7 @@ import {
     validateRefreshToken,
     rotateRefreshToken,
     revokeSession,
+    revokeExtensionSession,
     revokeAllSessions,
     findActiveSession,
     logAudit,
@@ -96,6 +97,18 @@ function uniformDelay(): Promise<void> {
 const LoginSchema = z.object({
     email:      z.string().email().max(254).toLowerCase().trim(),
     authKeyHex: z.string().length(64).regex(/^[0-9a-f]+$/),
+    client:     z.enum(["web", "extension"]).default("web"),
+    // Extension uniquement : sa session précédente, à remplacer. Elle perd son
+    // refresh token à la fermeture du navigateur, sans pouvoir se déconnecter.
+    previousSessionId: z.string().min(1).max(64).optional(),
+});
+
+/**
+ * Corps de /refresh et /logout envoyé par l'extension. Le site n'envoie aucun
+ * corps : son refresh token n'arrive que par le cookie.
+ */
+const ExtensionTokenSchema = z.object({
+    refreshToken: z.string().min(1).max(200),
 });
 
 const ChangePasswordSchema = z.object({
@@ -273,7 +286,7 @@ export async function authRoutes(app: FastifyInstance) {
             return reply.status(400).send({ message: "Données invalides." });
         }
 
-        const { email, authKeyHex } = parsed.data;
+        const { email, authKeyHex, client, previousSessionId } = parsed.data;
         const user = await prisma.user.findUnique({ where: { email } });
 
         // Même compteur pour une adresse inscrite ou non : le 429 ne révèle pas
@@ -316,6 +329,18 @@ export async function authRoutes(app: FastifyInstance) {
             seenThisIpBefore = !!match;
         }
 
+        const notifyNewIp = priorLoginCount > 0 && !seenThisIpBefore;
+
+        // L'extension a sa propre session : elle ne lit, ne pose et ne révoque
+        // jamais celle du site, même si le navigateur joint son cookie.
+        if (client === "extension") {
+            if (previousSessionId) await revokeExtensionSession(previousSessionId, user.id);
+            const { refreshToken, sessionId } = await createSession(user.id, req, "EXTENSION");
+            const accessToken = await signAccessToken(reply, { sub: user.id, email, sid: sessionId });
+            await recordLogin(user, req, notifyNewIp);
+            return reply.send({ accessToken, expiresAt: accessTokenExpiresAt(), refreshToken, sessionId });
+        }
+
         // Si ce navigateur porte déjà un cookie de session valide pour ce même
         // compte (reconnexion après un simple rechargement de page, la clé de
         // déchiffrement en mémoire ayant disparu mais le cookie httpOnly ayant
@@ -333,11 +358,7 @@ export async function authRoutes(app: FastifyInstance) {
         const { refreshToken, sessionId } = await createSession(user.id, req);
         const accessToken = await signAccessToken(reply, { sub: user.id, email, sid: sessionId });
 
-        await logAudit(user.id, "LOGIN_SUCCESS", req);
-
-        if (priorLoginCount > 0 && !seenThisIpBefore) {
-            await sendNewIpLoginEmail(user.email, { ipAddress: ip, userAgent: getUserAgent(req) });
-        }
+        await recordLogin(user, req, notifyNewIp);
 
         return reply
             .setCookie("aegis_rt", refreshToken, cookieOpts())
@@ -408,6 +429,8 @@ export async function authRoutes(app: FastifyInstance) {
     // ── POST /api/auth/refresh ──────────────────────────────
 
     app.post("/refresh", async (req: FastifyRequest, reply: FastifyReply) => {
+        if (hasBody(req)) return refreshExtensionSession(req, reply);
+
         const refreshToken = req.cookies["aegis_rt"];
         if (!refreshToken) {
             return reply.status(401).send({ message: "Session expirée." });
@@ -441,6 +464,8 @@ export async function authRoutes(app: FastifyInstance) {
     // ── POST /api/auth/logout ───────────────────────────────
 
     app.post("/logout", async (req: FastifyRequest, reply: FastifyReply) => {
+        if (hasBody(req)) return logoutExtension(req, reply);
+
         const refreshToken = req.cookies["aegis_rt"];
 
         if (refreshToken) {
@@ -455,6 +480,54 @@ export async function authRoutes(app: FastifyInstance) {
             .clearCookie("aegis_rt", cookieOpts(0))
             .send({ message: "Déconnecté avec succès." });
     });
+}
+
+// ─────────────────────────────────────────────────────────
+// EXTENSION NAVIGATEUR
+// Refresh token dans le corps : le cookie du site n'est ni lu, ni posé, ni
+// effacé, même quand le token est refusé.
+// ─────────────────────────────────────────────────────────
+
+function hasBody(req: FastifyRequest): boolean {
+    return req.body !== undefined && req.body !== null;
+}
+
+async function refreshExtensionSession(req: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
+    const parsed = ExtensionTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return reply.status(400).send({ message: "Données invalides." });
+    }
+
+    const session = await validateRefreshToken(parsed.data.refreshToken, "EXTENSION");
+    const refreshToken = session && await rotateRefreshToken(session);
+    if (!session || !refreshToken) {
+        return reply.status(401).send({ message: "Session invalide. Reconnectez-vous." });
+    }
+
+    const accessToken = await signAccessToken(reply, { sub: session.userId, email: session.email, sid: session.sessionId });
+    return reply.send({ accessToken, expiresAt: accessTokenExpiresAt(), refreshToken, email: session.email });
+}
+
+async function logoutExtension(req: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
+    const parsed = ExtensionTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return reply.status(400).send({ message: "Données invalides." });
+    }
+
+    const session = await validateRefreshToken(parsed.data.refreshToken, "EXTENSION");
+    if (session) {
+        await revokeSession(session.sessionId);
+        await logAudit(session.userId, "LOGOUT", req);
+    }
+    return reply.send({ message: "Déconnecté avec succès." });
+}
+
+/** Trace une connexion réussie et prévient le titulaire si l'IP est nouvelle. */
+async function recordLogin(user: { id: string; email: string }, req: FastifyRequest, notifyNewIp: boolean): Promise<void> {
+    await logAudit(user.id, "LOGIN_SUCCESS", req);
+    if (notifyNewIp) {
+        await sendNewIpLoginEmail(user.email, { ipAddress: getIp(req), userAgent: getUserAgent(req) });
+    }
 }
 
 // ─────────────────────────────────────────────────────────

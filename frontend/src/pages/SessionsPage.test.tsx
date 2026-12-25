@@ -46,6 +46,17 @@ describe("SessionsPage", () => {
         expect(screen.getByText("Cet appareil")).toBeInTheDocument();
     });
 
+    it("labels the sessions opened by the browser extension", async () => {
+        apiFetch.mockImplementation(async (path: string) => path === "/sessions"
+            ? { sessions: [{ ...session("a", true), client: "WEB" }, { ...session("bb"), client: "EXTENSION" }] }
+            : { logs: [], total: 0 });
+
+        renderPage();
+
+        expect(await screen.findByText("Extension · Chrome · Linux")).toBeInTheDocument();
+        expect(screen.getByText("Chrome · Linux")).toBeInTheDocument();
+    });
+
     it("keeps the result of the latest load when an earlier one answers last", async () => {
         // StrictMode monte l'effet deux fois : le premier chargement répond en
         // dernier, avec des données périmées qui ne doivent pas s'afficher.

@@ -90,6 +90,13 @@ Points importants :
   valide pour ce même compte existe déjà (ex. reconnexion après un simple
   rechargement de page), l'ancienne session est révoquée avant d'en créer une
   nouvelle - évite les sessions fantômes dans la liste "Sessions actives".
+- **Session d'extension séparée** : l'extension navigateur reçoit son refresh
+  token dans le corps des réponses, pas en cookie, et le renvoie dans le corps
+  des requêtes. Chaque session est liée à son canal (`Session.client`) : un
+  token du site est refusé dans un body, un token d'extension est refusé en
+  cookie. Le cookie `httpOnly` ne peut donc pas être échangé contre un token
+  lisible en JavaScript. À la reconnexion, l'extension nomme sa session
+  précédente (`previousSessionId`) pour que le serveur la remplace.
 - **Limite de sessions actives** : `MAX_SESSIONS = 5` par utilisateur - la plus
   ancienne est supprimée au-delà.
 

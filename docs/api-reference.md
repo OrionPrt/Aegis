@@ -71,6 +71,18 @@ passe est bon mais l'adresse pas encore confirmée. Pose le cookie
 `aegis_rt` (révoque d'abord toute session existante pour ce compte sur ce
 même navigateur - voir [security-model.md](./security-model.md)).
 
+**Extension navigateur** : avec `"client": "extension"`, la session est
+indépendante de celle du site. Aucun cookie n'est lu ni posé, le refresh token
+est renvoyé dans le corps.
+
+```json
+// Requête (previousSessionId optionnel : session d'extension à remplacer)
+{ "email": "a@b.com", "authKeyHex": "<64 hex>", "client": "extension", "previousSessionId": "cmu..." }
+
+// Réponse 200
+{ "accessToken": "<jwt>", "expiresAt": 1234567890000, "refreshToken": "<token>", "sessionId": "cmu..." }
+```
+
 ### `POST /api/auth/change-password` 🔒
 
 ```json
@@ -93,17 +105,24 @@ comme tentative échouée), `429` si verrouillé.
 
 ### `POST /api/auth/refresh`
 
-Aucun body - utilise le cookie `aegis_rt`. Fait une rotation du refresh token.
+Site : aucun body - utilise le cookie `aegis_rt`. Fait une rotation du refresh token.
 
 ```json
 { "accessToken": "<jwt>", "expiresAt": 1234567890000 }
 ```
 `401` si le cookie est absent ou invalide (et l'efface le cas échéant).
 
+Extension : `{ "refreshToken": "<token>" }`. La réponse contient en plus le
+nouveau `refreshToken`. Dès qu'un body est envoyé, le cookie est ignoré : `400`
+si le body est mal formé, `401` si le token est invalide.
+
 ### `POST /api/auth/logout`
 
 Révoque la session correspondant au cookie `aegis_rt` et l'efface. Toujours
 `200`, même sans cookie.
+
+Extension : `{ "refreshToken": "<token>" }` révoque sa session sans toucher à
+celle du site (`400` si le body est mal formé).
 
 ## `/api/vault`
 
@@ -171,11 +190,13 @@ cours - une heuristique, pas une identité cryptographique).
     {
       "id": "cmu...", "userAgent": "...", "ipAddress": "...",
       "lastUsedAt": "...", "createdAt": "...", "expiresAt": "...",
-      "isCurrent": true
+      "client": "WEB", "isCurrent": true
     }
   ]
 }
 ```
+
+`client` vaut `WEB` (site) ou `EXTENSION` (extension navigateur).
 
 ### `DELETE /api/sessions/:id` 🔒
 
