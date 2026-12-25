@@ -26,6 +26,7 @@ interface Session {
     createdAt:   string;
     expiresAt:   string;
     isCurrent:   boolean;
+    client?:     "WEB" | "EXTENSION";
 }
 
 interface AuditEntry {
@@ -204,7 +205,7 @@ export default function SessionsPage() {
                                     </div>
                                     <div className="session-info">
                                         <div className="session-ua">
-                                            {parseUserAgent(session.userAgent)}
+                                            {sessionLabel(session)}
                                             {session.isCurrent && <span className="badge-current">Cet appareil</span>}
                                         </div>
                                         <div className="session-meta">
@@ -298,6 +299,12 @@ export default function SessionsPage() {
 // ─────────────────────────────────────────────────────────
 // UTILITAIRES
 // ─────────────────────────────────────────────────────────
+
+/** « Chrome · Linux », ou « Extension · Chrome · Linux » pour l'extension navigateur. */
+function sessionLabel(session: Session): string {
+    const device = parseUserAgent(session.userAgent);
+    return session.client === "EXTENSION" ? `Extension · ${device}` : device;
+}
 
 function parseUserAgent(ua: string | null): string {
     if (!ua) return "Appareil inconnu";
