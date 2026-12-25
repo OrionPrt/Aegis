@@ -1,7 +1,7 @@
 # Tests
 
-Trois niveaux, tous exécutés en CI (`.github/workflows/test.yml`) sur chaque
-push/PR vers `main`.
+Tous exécutés en CI (`.github/workflows/test.yml`) sur chaque push/PR vers
+`main`.
 
 | Niveau | Outil | Où |
 |---|---|---|
@@ -9,6 +9,8 @@ push/PR vers `main`.
 | Intégration backend | Vitest + `app.inject()` de Fastify | `backend/test/integration/*.test.ts` |
 | Unitaire frontend | Vitest + jsdom | `frontend/src/lib/*.test.ts` |
 | E2E | Playwright (navigateur réel) | `frontend/e2e/*.spec.ts` |
+| Unitaire extension | Vitest + jsdom | `extension/src/**/*.test.ts(x)`, `extension/test/` |
+| E2E extension | Playwright, extension chargée dans Chromium | `extension/e2e/*.spec.ts` |
 
 Aucun test ne touche la base Neon de dev/prod - tous utilisent une base
 Postgres **jetable** dédiée.
@@ -59,6 +61,17 @@ cd frontend
 DATABASE_URL="$DATABASE_URL" DIRECT_URL="$DIRECT_URL" RESEND_API_KEY="" NODE_ENV=development \
   npx playwright test
 ```
+
+### 5. Extension
+
+```bash
+npm test --workspace=extension
+DATABASE_URL="$DATABASE_URL" DIRECT_URL="$DIRECT_URL" RESEND_API_KEY="" NODE_ENV=development \
+  npm run test:e2e --workspace=extension
+```
+
+Le test E2E construit l'extension pour `localhost:3000` (`extension/dist-e2e`),
+la charge dans Chromium et lit un coffre enregistré par le site.
 
 ### Nettoyage
 

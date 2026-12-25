@@ -6,14 +6,15 @@
 Aegis/
 ├── frontend/          React 19 + TypeScript + Vite (SPA)
 ├── backend/           Fastify 5 + TypeScript + Prisma (API)
+├── extension/         Extension Chrome / Edge (voir extension.md)
 ├── api/index.ts        Wrapper serverless pour Vercel (voir plus bas)
 ├── vercel.json         Config déploiement (rewrites, headers de sécurité)
 ├── docs/                Cette documentation
 └── BACKUP.md            Sauvegardes chiffrées automatiques
 ```
 
-`package.json` à la racine déclare les workspaces npm (`frontend`, `backend`) et
-expose `dev:frontend` / `dev:backend` / `build`.
+`package.json` à la racine déclare les workspaces npm (`frontend`, `backend`,
+`extension`) et expose `dev:frontend` / `dev:backend` / `build` / `build:extension`.
 
 ## Deux façons de servir l'API Fastify
 

@@ -61,6 +61,12 @@ jobs:
       - name: Frontend unit tests
         run: npm test --workspace=frontend
 
+      - name: Extension unit tests
+        run: npm test --workspace=extension
+
+      - name: Extension type-check and build
+        run: npm run build --workspace=extension
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
         working-directory: frontend
@@ -68,10 +74,15 @@ jobs:
       - name: E2E tests
         run: npm run test:e2e --workspace=frontend
 
+      - name: Extension E2E tests
+        run: npm run test:e2e --workspace=extension
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
-          path: frontend/playwright-report/
+          path: |
+            frontend/playwright-report/
+            extension/playwright-report/
           retention-days: 7
