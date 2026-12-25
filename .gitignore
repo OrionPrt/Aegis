@@ -38,3 +38,8 @@ graphify-out/cost.json
 frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
+
+# Extension - build de test et résultats E2E
+extension/dist-e2e/
+extension/test-results/
+extension/playwright-report/
