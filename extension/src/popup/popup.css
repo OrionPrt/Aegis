@@ -2,7 +2,7 @@
    Chrome ajuste le popup à son contenu, le site occupe toute la fenêtre. */
 html, body, #root { height: auto; }
 
-body { width: 340px; }
+body { width: 360px; }
 
 main { padding: var(--space-4); }
 
@@ -55,9 +55,6 @@ button:disabled { cursor: default; opacity: 0.7; }
 .primary { background: var(--accent); color: var(--accent-ink); }
 .primary:hover:not(:disabled) { background: var(--accent-high); }
 
-.secondary { background: var(--bg-elevated); border-color: var(--border-hover); color: var(--text-primary); }
-.secondary:hover { background: var(--bg-overlay); }
-
 .error {
     margin: 0 0 var(--space-4);
     padding: var(--space-2) var(--space-3);
@@ -67,9 +64,52 @@ button:disabled { cursor: default; opacity: 0.7; }
     font-size: var(--text-sm);
 }
 
-.unlocked h1 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
-.unlocked p { margin: 0 0 var(--space-4); font-size: var(--text-sm); color: var(--text-secondary); }
-.unlocked .email { margin-bottom: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    color: var(--text-secondary);
+}
+.icon-btn:hover { background: var(--bg-overlay); color: var(--accent-high); }
+.icon-btn.copied { color: var(--success); }
+.lock { margin-left: auto; }
+
+.search { margin-bottom: var(--space-3); }
+
+/* Chrome limite le popup à 600px de haut : c'est la liste qui défile. */
+.logins {
+    max-height: 380px;
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.login {
+    display: flex;
+    align-items: center;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+}
+.login:hover { background: var(--bg-surface); }
+
+.login-text { flex: 1; min-width: 0; margin-right: var(--space-2); }
+.login-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login-label { font-size: var(--text-base); font-weight: 500; }
+.login-username { font-size: var(--text-xs); color: var(--text-secondary); }
+
+.empty { margin: var(--space-6) 0; text-align: center; font-size: var(--text-sm); color: var(--text-secondary); }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
 
 footer { margin-top: var(--space-4); text-align: center; font-size: var(--text-xs); }
 footer a { color: var(--text-secondary); }

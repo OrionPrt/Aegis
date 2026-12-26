@@ -1,18 +1,24 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { deriveKeys, encryptVault, generateSalt } from "../../../frontend/src/lib/crypto";
 import type { VaultData } from "../../../frontend/src/lib/vault-format";
-import { UserFacingError } from "../shared/errors";
-import type { VaultStatus } from "../shared/status";
+import { ApiError, UserFacingError } from "../shared/errors";
+import type { LoginSummary, VaultStatus } from "../shared/status";
+import type { VaultEntryExtended } from "../../../frontend/src/pages/vault/types";
 import type { ApiClient } from "./api-client";
 import { createVaultSession, IDLE_LOCK_MS, type AccountStore } from "./vault-session";
+
+function entry(id: string, fields: Partial<VaultEntryExtended>): VaultEntryExtended {
+    return { id, label: id, category: "login", createdAt: 1, updatedAt: 1, ...fields };
+}
 
 const EMAIL = "me@example.com";
 const PASSWORD = "MasterPassw0rd!";
 const VAULT: VaultData = {
-    entries: [{ id: "e1", label: "Banque", password: "SecretBanque", createdAt: 1, updatedAt: 1 }],
+    entries: [entry("e1", { label: "Banque", password: "SecretBanque" })],
     folders: [],
 };
-const UNLOCKED: VaultStatus = { state: "unlocked", email: EMAIL, entryCount: 1 };
+const BANK: LoginSummary = { id: "e1", label: "Banque", username: "", url: "", tags: [], hasPassword: true, hasTotp: false };
+const UNLOCKED: VaultStatus = { state: "unlocked", email: EMAIL, logins: [BANK] };
 
 const saltBase64 = generateSalt();
 const keys = await deriveKeys(PASSWORD, EMAIL, saltBase64);
@@ -30,6 +36,7 @@ function setup() {
     const api = {
         fetchSalt:  vi.fn<ApiClient["fetchSalt"]>(async () => ({ saltBase64, kdfVersion: 1 })),
         login:      vi.fn<ApiClient["login"]>(async () => ({ accessToken: "access", refreshToken: "refresh", sessionId: "s1" })),
+        refresh:    vi.fn<ApiClient["refresh"]>(async () => ({ accessToken: "access2", refreshToken: "refresh2" })),
         fetchVault: vi.fn<ApiClient["fetchVault"]>(async () => payload),
         logout:     vi.fn<ApiClient["logout"]>(async () => {}),
     };
@@ -58,7 +65,7 @@ describe("createVaultSession", () => {
     test("opens an account that has no vault yet", async () => {
         const { session, api } = setup();
         api.fetchVault.mockResolvedValue(null);
-        await expect(session.unlock(EMAIL, PASSWORD)).resolves.toEqual({ ...UNLOCKED, entryCount: 0 });
+        await expect(session.unlock(EMAIL, PASSWORD)).resolves.toEqual({ ...UNLOCKED, logins: [] });
     });
 
     test("replaces the session left open by the previous browser run", async () => {
@@ -184,5 +191,120 @@ describe("createVaultSession", () => {
         expect(session.status()).toEqual(UNLOCKED);
         advance(IDLE_LOCK_MS - 1);
         expect(session.status()).toEqual(UNLOCKED);
+    });
+
+    describe("sync", () => {
+        const UNAUTHORIZED = new ApiError("Non authentifié.", 401);
+
+        test("picks up what was saved on another device", async () => {
+            const { session, api, statuses } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockResolvedValue(await encryptVault({ entries: [], folders: [] }, keys.masterKey));
+            await expect(session.sync()).resolves.toEqual({ ...UNLOCKED, logins: [] });
+            expect(statuses.at(-1)).toEqual({ ...UNLOCKED, logins: [] });
+        });
+
+        test("renews an expired access token, then uses the new tokens", async () => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValueOnce(UNAUTHORIZED);
+            await expect(session.sync()).resolves.toEqual(UNLOCKED);
+            expect(api.refresh).toHaveBeenCalledWith("refresh");
+            expect(api.fetchVault).toHaveBeenLastCalledWith("access2");
+            await session.lock();
+            expect(api.logout).toHaveBeenCalledWith("refresh2");
+        });
+
+        test("locks when the session was revoked from the website", async () => {
+            const { session, api, store } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValue(UNAUTHORIZED);
+            api.refresh.mockRejectedValue(UNAUTHORIZED);
+            await expect(session.sync()).rejects.toThrow("session a été fermée");
+            expect(session.status()).toEqual({ state: "locked" });
+            // Réponse de renouvellement perdue : la session peut exister encore.
+            expect(store.forgetSession).not.toHaveBeenCalled();
+        });
+
+        test.each([
+            ["offline", new UserFacingError("Impossible de joindre Aegis.")],
+            ["when the server fails", new ApiError("Trop de requêtes.", 429)],
+        ])("keeps the vault already read %s", async (_name, error) => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValue(error);
+            await expect(session.sync()).rejects.toThrow(error);
+            expect(session.status()).toEqual(UNLOCKED);
+        });
+
+        test.each([
+            ["offline", new UserFacingError("Impossible de joindre Aegis.")],
+            ["when the server fails", new ApiError("Trop de requêtes.", 429)],
+        ])("keeps the vault when the renewal fails %s", async (_name, error) => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValueOnce(UNAUTHORIZED);
+            api.refresh.mockRejectedValue(error);
+            await expect(session.sync()).rejects.toThrow(error);
+            expect(session.status()).toEqual(UNLOCKED);
+        });
+
+        test("runs once at a time: a refresh token is only accepted once", async () => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValueOnce(UNAUTHORIZED);
+            await Promise.all([session.sync(), session.sync()]);
+            expect(api.refresh).toHaveBeenCalledTimes(1);
+        });
+
+        test("never reopens a vault locked in the meantime", async () => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            const slow = deferred<typeof payload>();
+            api.fetchVault.mockReturnValue(slow.promise);
+            const syncing = session.sync();
+            await session.lock();
+            slow.resolve(payload);
+            await expect(syncing).resolves.toEqual({ state: "locked" });
+        });
+
+        test("closes the session with its new token when locked during the renewal", async () => {
+            const { session, api } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            api.fetchVault.mockRejectedValue(UNAUTHORIZED);
+            const renewal = deferred<{ accessToken: string; refreshToken: string }>();
+            api.refresh.mockReturnValue(renewal.promise);
+            const syncing = session.sync();
+            await vi.waitFor(() => expect(api.refresh).toHaveBeenCalled());
+            await session.lock();
+            renewal.resolve({ accessToken: "access2", refreshToken: "refresh2" });
+            await expect(syncing).rejects.toThrow("verrouillé");
+            expect(api.logout).toHaveBeenLastCalledWith("refresh2");
+        });
+
+        test("does nothing while locked", async () => {
+            const { session, api } = setup();
+            await expect(session.sync()).resolves.toEqual({ state: "locked" });
+            expect(api.fetchVault).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("read", () => {
+        test("gives the value to copy and postpones the idle lock", async () => {
+            const { session, advance } = setup();
+            await session.unlock(EMAIL, PASSWORD);
+            advance(IDLE_LOCK_MS - 1);
+            await expect(session.read("e1", "password")).resolves.toBe("SecretBanque");
+            advance(IDLE_LOCK_MS - 1);
+            await expect(session.read("e1", "password")).resolves.toBe("SecretBanque");
+        });
+
+        test("gives nothing once locked or idle for too long", async () => {
+            const { session, advance } = setup();
+            await expect(session.read("e1", "password")).rejects.toThrow("verrouillé");
+            await session.unlock(EMAIL, PASSWORD);
+            advance(IDLE_LOCK_MS);
+            await expect(session.read("e1", "password")).rejects.toThrow("verrouillé");
+        });
     });
 });
