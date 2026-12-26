@@ -3,7 +3,8 @@
 Extension Chrome / Edge (Manifest V3, Chrome 116 minimum), workspace
 `extension/`. Elle lit le coffre sans jamais le modifier : elle liste les
 connexions (ni cartes ni notes), les recherche, copie l'identifiant, le mot de
-passe ou le code 2FA, et remplit la page ouverte. Elle n'est pas publiée.
+passe ou le code 2FA, et remplit la page ouverte. Publication :
+[extension-store.md](./extension-store.md).
 
 ## Trois contextes
 

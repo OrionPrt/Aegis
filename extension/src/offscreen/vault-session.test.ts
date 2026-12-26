@@ -43,7 +43,6 @@ function setup() {
     const store = {
         load:          vi.fn<AccountStore["load"]>(async () => null),
         save:          vi.fn<AccountStore["save"]>(async () => {}),
-        forgetSession: vi.fn<AccountStore["forgetSession"]>(async () => {}),
     };
     const statuses: VaultStatus[] = [];
     const session = createVaultSession({ api, store, now: () => now, onChange: (status) => statuses.push(status) });
@@ -85,12 +84,11 @@ describe("createVaultSession", () => {
     });
 
     test("closes the new session when the vault cannot be read", async () => {
-        const { session, api, store } = setup();
+        const { session, api } = setup();
         api.fetchVault.mockResolvedValue({ ...payload, ciphertext: btoa("altered ciphertext, long enough") });
         await expect(session.unlock(EMAIL, PASSWORD)).rejects.toThrow("Coffre illisible");
         expect(session.status()).toEqual({ state: "locked" });
         expect(api.logout).toHaveBeenCalledWith("refresh");
-        expect(store.forgetSession).toHaveBeenCalledWith("s1");
     });
 
     test("asks for an update when the account uses an unknown key derivation", async () => {
@@ -109,7 +107,7 @@ describe("createVaultSession", () => {
     });
 
     test("locks at once, without waiting for the server", async () => {
-        const { session, api, store, statuses } = setup();
+        const { session, api, statuses } = setup();
         await session.unlock(EMAIL, PASSWORD);
         const logout = deferred<void>();
         api.logout.mockReturnValue(logout.promise);
@@ -120,15 +118,13 @@ describe("createVaultSession", () => {
         logout.resolve();
         await locking;
         expect(api.logout).toHaveBeenCalledWith("refresh");
-        expect(store.forgetSession).toHaveBeenCalledWith("s1");
     });
 
-    test("locks offline and keeps the session id, to replace it next time", async () => {
-        const { session, api, store } = setup();
+    test("locks even when the server cannot be reached", async () => {
+        const { session, api } = setup();
         await session.unlock(EMAIL, PASSWORD);
         api.logout.mockRejectedValue(new UserFacingError("Impossible de joindre Aegis."));
         await expect(session.lock()).resolves.toEqual({ state: "locked" });
-        expect(store.forgetSession).not.toHaveBeenCalled();
     });
 
     test("locking during an unlock cancels it and closes its session", async () => {
@@ -216,14 +212,12 @@ describe("createVaultSession", () => {
         });
 
         test("locks when the session was revoked from the website", async () => {
-            const { session, api, store } = setup();
+            const { session, api } = setup();
             await session.unlock(EMAIL, PASSWORD);
             api.fetchVault.mockRejectedValue(UNAUTHORIZED);
             api.refresh.mockRejectedValue(UNAUTHORIZED);
             await expect(session.sync()).rejects.toThrow("session a été fermée");
             expect(session.status()).toEqual({ state: "locked" });
-            // Réponse de renouvellement perdue : la session peut exister encore.
-            expect(store.forgetSession).not.toHaveBeenCalled();
         });
 
         test.each([

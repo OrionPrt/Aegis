@@ -14,7 +14,7 @@ import { LegalLayout } from "./LegalLayout";
 
 export default function CookiesPage() {
     return (
-        <LegalLayout title="Politique cookies" updated="20 novembre 2026">
+        <LegalLayout title="Politique cookies" updated="26 décembre 2026">
             <h2>Un seul cookie, strictement nécessaire</h2>
             <p>
                 Aegis n'utilise qu'un seul cookie : <strong>aegis_rt</strong>, qui
@@ -36,9 +36,15 @@ export default function CookiesPage() {
                 rester connecté à votre coffre-fort. Le RGPD et la directive
                 ePrivacy exemptent ce type de cookie de l'obligation de recueillir
                 votre consentement préalable. C'est le seul cookie que nous posons,
-                et Aegis n'enregistre rien d'autre dans votre navigateur (ni
+                et le site n'enregistre rien d'autre dans votre navigateur (ni
                 localStorage, ni sessionStorage, ni base IndexedDB) : aucun bandeau
                 n'est donc nécessaire.
+            </p>
+            <p>
+                L'extension navigateur, facultative, ne pose aucun cookie. Elle
+                enregistre seulement l'email du dernier compte et l'identifiant de sa
+                session, pour préremplir la connexion et remplacer une session restée
+                ouverte.
             </p>
 
             <h2>Aucun cookie tiers, aucun tracker</h2>

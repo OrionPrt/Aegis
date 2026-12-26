@@ -96,7 +96,9 @@ Points importants :
   token du site est refusé dans un body, un token d'extension est refusé en
   cookie. Le cookie `httpOnly` ne peut donc pas être échangé contre un token
   lisible en JavaScript. À la reconnexion, l'extension nomme sa session
-  précédente (`previousSessionId`) pour que le serveur la remplace. Ce que
+  précédente (`previousSessionId`) pour que le serveur la remplace. Une session
+  d'extension ne peut que lire le coffre : `requireAuth` refuse (403) tout le
+  reste, seul `GET /api/vault` utilise `requireAuthOrExtension`. Ce que
   l'extension garde en mémoire et sur le disque : voir
   [extension.md](./extension.md).
 - **Limite de sessions actives** : `MAX_SESSIONS = 5` par utilisateur - la plus

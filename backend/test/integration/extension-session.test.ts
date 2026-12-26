@@ -179,6 +179,26 @@ describe("browser extension sessions", () => {
         });
     });
 
+    it("only lets the extension read the vault", async () => {
+        const account = await newAccount("ext-read-only");
+        const { accessToken } = (await loginExtension(account)).json() as ExtensionLogin;
+        const request = (token: string, method: "GET" | "PUT" | "POST" | "DELETE", url: string) =>
+            app.inject({
+                method, url, headers: { authorization: `Bearer ${token}` },
+                ...(method === "GET" ? {} : { payload: {} }),
+            });
+        const web = await prisma.session.findFirstOrThrow({ where: { client: "WEB", user: { email: account.email } } });
+
+        expect((await getVault(accessToken)).statusCode).toBe(200);
+        for (const [method, url] of [
+            ["PUT", "/api/vault"], ["DELETE", "/api/vault"], ["POST", "/api/auth/change-password"],
+            ["GET", "/api/sessions"], ["DELETE", "/api/sessions"], ["DELETE", `/api/sessions/${web.id}`], ["GET", "/api/sessions/audit"],
+        ] as const) {
+            expect([method, url, (await request(accessToken, method, url)).statusCode]).toEqual([method, url, 403]);
+        }
+        expect((await getVault(account.token)).statusCode).toBe(200);
+    });
+
     it("logs out only the extension, leaving the website session and its cookie", async () => {
         const account = await newAccount("ext-logout");
         const extension = (await loginExtension(account)).json() as ExtensionLogin;

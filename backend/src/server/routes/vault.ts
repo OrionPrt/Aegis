@@ -16,7 +16,7 @@ import { VAULT_CONFLICT_MESSAGE, VaultVersionSchema } from "../lib/vault-version
 import { z } from "zod";
 import { MAX_VAULT_CIPHERTEXT_LENGTH, VAULT_BODY_LIMIT } from "../lib/limits.js";
 import { prisma } from "../lib/prisma.js";
-import { requireAuth } from "./auth.js";
+import { requireAuth, requireAuthOrExtension } from "./auth.js";
 import { clearAttempts, recordFailedAttempt, reserveAttempt, sendLocked } from "../lib/lockout.js";
 
 // ─────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ export async function vaultRoutes(app: FastifyInstance) {
 
     app.get(
         "/",
-        { preHandler: [requireAuth] },
+        { preHandler: [requireAuthOrExtension] },
         async (req: FastifyRequest, reply: FastifyReply) => {
             const { sub: userId } = req.user as JwtPayload;
 

@@ -40,13 +40,13 @@ describe("popup", () => {
     });
 
     test("prefills the last email and puts the cursor on the password", async () => {
-        setup({ account: { email: "me@example.com", sessionId: null } });
+        setup({ account: { email: "me@example.com", sessionId: "s1" } });
         expect(await screen.findByLabelText("Email")).toHaveValue("me@example.com");
         expect(screen.getByLabelText("Mot de passe maître")).toHaveFocus();
     });
 
     test("shows why the unlock failed and clears the password", async () => {
-        const { vault, user } = setup({ account: { email: "me@example.com", sessionId: null } });
+        const { vault, user } = setup({ account: { email: "me@example.com", sessionId: "s1" } });
         const password = await screen.findByLabelText("Mot de passe maître");
         vault.mockImplementation(() => { throw new UserFacingError("Identifiants incorrects."); });
         await user.type(password, "wrong{Enter}");
@@ -171,6 +171,12 @@ describe("popup", () => {
         setup({ status: UNLOCKED });
         await screen.findByText("GitHub");
         expect(screen.queryByRole("button", { name: /^Remplir/ })).not.toBeInTheDocument();
+    });
+
+    test("says what it reads and links to the privacy policy before any unlock", async () => {
+        setup();
+        expect(await screen.findByText(/Aegis lit l'adresse de l'onglet ouvert/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Confidentialité" })).toHaveAttribute("href", "https://aegis.test/privacy");
     });
 
     test("a slow sync that fails after locking shows nothing on the form", async () => {

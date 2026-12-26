@@ -5,6 +5,7 @@
  * ╚═══════════════════════════════════════════════════════╝
  */
 
+import type { SessionClient } from "@prisma/client";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
@@ -19,7 +20,7 @@ import {
     revokeSession,
     revokeExtensionSession,
     revokeAllSessions,
-    findActiveSession,
+    findActiveSessionClient,
     logAudit,
     getIp,
     getUserAgent,
@@ -538,13 +539,7 @@ function signAccessToken(reply: FastifyReply, payload: JwtPayload): Promise<stri
     return reply.jwtSign(payload, { expiresIn: "15m" });
 }
 
-/**
- * Exige un access token valide ET dont la session existe encore : une
- * déconnexion, une révocation depuis la page Sessions ou un changement de
- * mot de passe invalident aussitôt les jetons déjà émis, sans attendre
- * leurs 15 minutes d'expiration.
- */
-export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+async function authenticate(req: FastifyRequest, reply: FastifyReply, allowed: readonly SessionClient[]): Promise<void> {
     try {
         await req.jwtVerify();
     } catch {
@@ -553,7 +548,30 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Pro
     }
 
     const { sub, sid } = req.user as Partial<JwtPayload>;
-    if (!sub || !sid || !(await findActiveSession(sid, sub))) {
+    const client = sub && sid ? await findActiveSessionClient(sid, sub) : null;
+    if (!client) {
         reply.status(401).send({ message: "Session expirée." });
+        return;
     }
+    if (!allowed.includes(client)) {
+        reply.status(403).send({ message: "Action réservée au site." });
+    }
+}
+
+/**
+ * Exige un access token valide ET dont la session existe encore : une
+ * déconnexion, une révocation depuis la page Sessions ou un changement de
+ * mot de passe invalident aussitôt les jetons déjà émis, sans attendre
+ * leurs 15 minutes d'expiration.
+ *
+ * Réservé aux sessions du site : l'extension ne fait que lire le coffre, un
+ * jeton volé chez elle ne doit rien pouvoir modifier.
+ */
+export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await authenticate(req, reply, ["WEB"]);
+}
+
+/** Comme requireAuth, mais accepte aussi les sessions de l'extension. */
+export async function requireAuthOrExtension(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await authenticate(req, reply, ["WEB", "EXTENSION"]);
 }

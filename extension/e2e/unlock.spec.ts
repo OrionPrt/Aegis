@@ -49,8 +49,7 @@ test("unlocks the vault saved by the website, stays unlocked between popups, the
     // Verrouiller ferme la session de l'extension et laisse celle du site.
     await reopened.getByRole("button", { name: "Verrouiller" }).click();
     await expect(reopened.getByLabel("Email")).toHaveValue(email);
-    await expect.poll(() => reopened.evaluate(() => chrome.storage.local.get()))
-        .toEqual({ account: { email, sessionId: null } });
+    expect(await reopened.evaluate(() => chrome.storage.local.get())).toEqual(stored);
     await site.locator(".sp-back").click();
     await site.locator('.nav-item:has-text("Sécurité")').click();
     await expect(site.getByText("1 session active", { exact: true })).toBeVisible();

@@ -5,7 +5,7 @@
  */
 
 import { askVault, listen } from "../shared/messages";
-import { forgetSession, loadAccount, saveAccount } from "./account-store";
+import { loadAccount, saveAccount } from "./account-store";
 import { fillPage } from "./fill-page";
 import { ensureOffscreen, hasOffscreen } from "./offscreen-document";
 
@@ -15,7 +15,6 @@ listen("background", (request) => {
         case "fill":             return fillPage(request.tabId, request.loginId);
         case "load-account":     return loadAccount();
         case "save-account":     return saveAccount(request.account);
-        case "forget-session":   return forgetSession(request.sessionId);
     }
 });
 

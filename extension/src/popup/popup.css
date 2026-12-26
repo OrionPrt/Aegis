@@ -123,7 +123,15 @@ button:disabled { cursor: default; opacity: 0.7; }
     clip-path: inset(50%);
 }
 
-footer { margin-top: var(--space-4); text-align: center; font-size: var(--text-xs); }
+.hint { margin: var(--space-4) 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
+
+footer {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    font-size: var(--text-xs);
+}
 footer a { color: var(--text-secondary); }
 
 .spinner {

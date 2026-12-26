@@ -43,6 +43,10 @@ export function UnlockForm({ initialEmail, busy, error, onUnlock }: UnlockFormPr
             <button className="primary" type="submit" disabled={busy}>
                 {busy ? <><span className="spinner" aria-hidden="true" /> Déverrouillage…</> : "Déverrouiller"}
             </button>
+            <p className="hint">
+                Quand vous cliquez sur son icône, Aegis lit l'adresse de l'onglet ouvert pour proposer
+                les connexions de ce site. Cette adresse reste sur votre appareil.
+            </p>
         </form>
     );
 }

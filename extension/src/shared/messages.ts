@@ -27,8 +27,7 @@ export type BackgroundRequest =
     | { type: "ensure-offscreen" }
     | { type: "fill"; tabId: number; loginId: string }
     | { type: "load-account" }
-    | { type: "save-account"; account: RememberedAccount }
-    | { type: "forget-session"; sessionId: string };
+    | { type: "save-account"; account: RememberedAccount };
 
 export interface StatusChanged { type: "status-changed"; status: VaultStatus; }
 
@@ -113,10 +112,6 @@ export async function loadAccount(): Promise<RememberedAccount | null> {
 
 export async function saveAccount(account: RememberedAccount): Promise<void> {
     await send("background", { type: "save-account", account });
-}
-
-export async function forgetSession(sessionId: string): Promise<void> {
-    await send("background", { type: "forget-session", sessionId });
 }
 
 /** Prévient le popup s'il est ouvert ; fermé, il lira l'état à sa prochaine ouverture. */

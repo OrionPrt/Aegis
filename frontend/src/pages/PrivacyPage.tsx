@@ -6,8 +6,8 @@
  *
  * Premier jet - à faire relire par un professionnel avant publication.
  * Reflète ce que le code collecte et traite réellement, tel que vérifié
- * dans le backend (routes, schema.prisma, lib/email.ts) et le frontend
- * (lib/crypto.ts, lib/pwned.ts) à la date indiquée ci-dessous.
+ * dans le backend (routes, schema.prisma, lib/email.ts), le frontend
+ * (lib/crypto.ts, lib/pwned.ts) et l'extension (docs/extension.md) à la date indiquée ci-dessous.
  */
 
 import { Link } from "react-router-dom";
@@ -15,7 +15,7 @@ import { LegalLayout } from "./LegalLayout";
 
 export default function PrivacyPage() {
     return (
-        <LegalLayout title="Politique de confidentialité" updated="20 novembre 2026">
+        <LegalLayout title="Politique de confidentialité" updated="26 décembre 2026">
             <h2>Qui traite vos données</h2>
             <p>
                 Aegis est édité par <strong>Aegis Protect Team</strong>,
@@ -84,6 +84,55 @@ export default function PrivacyPage() {
             <p>
                 Nous n'utilisons jamais vos données à des fins publicitaires et ne
                 les vendons à personne.
+            </p>
+
+            <h2>L'extension navigateur</h2>
+            <p>
+                L'extension Aegis pour Chrome et Edge est facultative. Elle lit votre
+                coffre-fort pour y chercher une connexion, la copier ou remplir une
+                page de connexion. Elle utilise le même compte, le même chiffrement et
+                les mêmes serveurs que le site.
+            </p>
+            <ul>
+                <li>
+                    <strong>Envoyé à Aegis</strong> : ce que le site envoie lui aussi
+                    pour vous connecter et récupérer votre coffre-fort chiffré.
+                    L'extension apparaît comme un appareil connecté dans la page
+                    Sécurité, avec les mêmes métadonnées de sécurité.
+                </li>
+                <li>
+                    <strong>Gardé en mémoire</strong>, tant que le coffre-fort est
+                    déverrouillé : son contenu déchiffré et sa clé. Ils sont effacés au
+                    verrouillage : à votre demande, après 10 minutes sans utiliser
+                    l'extension, quand l'ordinateur se verrouille ou à la fermeture du
+                    navigateur.
+                </li>
+                <li>
+                    <strong>Enregistré sur votre appareil</strong> : l'adresse email du
+                    dernier compte utilisé et l'identifiant technique de sa session, qui
+                    ne donne aucun accès. Désinstaller l'extension les efface.
+                </li>
+                <li>
+                    <strong>La page ouverte</strong> : quand vous cliquez sur l'icône
+                    d'Aegis, l'extension lit l'adresse de l'onglet affiché pour proposer
+                    les connexions de ce site. Si vous cliquez sur "Remplir", elle
+                    cherche les champs de connexion de la page et y écrit l'identifiant
+                    et le mot de passe choisis. Tout se passe sur votre appareil : ni
+                    l'adresse ni le contenu de la page ne nous sont envoyés ou ne sont
+                    enregistrés, et l'extension n'a pas accès à votre historique de
+                    navigation.
+                </li>
+                <li>
+                    <strong>Le presse-papiers</strong> : l'extension y écrit ce que vous
+                    copiez, puis le vide après 30 secondes. Elle ne peut pas le lire.
+                </li>
+            </ul>
+            <p>
+                L'utilisation de ces données respecte le règlement du Chrome Web Store
+                sur les données utilisateur, y compris ses exigences d'utilisation
+                limitée ("Limited Use") : elles ne servent qu'aux fonctions décrites
+                ici, ne sont ni vendues, ni utilisées pour de la publicité, ni lues par
+                une personne.
             </p>
 
             <h2>Avec qui vos données sont partagées</h2>
