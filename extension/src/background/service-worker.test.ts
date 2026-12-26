@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { installFakeChrome } from "../../test/fake-chrome";
-import { ensureOffscreen, forgetSession, listen, loadAccount, saveAccount } from "../shared/messages";
+import { ensureOffscreen, listen, loadAccount, saveAccount } from "../shared/messages";
 
 let fake: ReturnType<typeof installFakeChrome>;
 
@@ -22,18 +22,6 @@ describe("service worker", () => {
         await expect(loadAccount()).resolves.toBeNull();
         await saveAccount({ email: "me@example.com", sessionId: "s1", refreshToken: "secret" } as never);
         expect(fake.stored).toEqual({ account: { email: "me@example.com", sessionId: "s1" } });
-    });
-
-    test("forgets a closed session but keeps the email", async () => {
-        await saveAccount({ email: "me@example.com", sessionId: "s1" });
-        await forgetSession("s1");
-        await expect(loadAccount()).resolves.toEqual({ email: "me@example.com", sessionId: null });
-    });
-
-    test("does not forget a more recent session", async () => {
-        await saveAccount({ email: "me@example.com", sessionId: "s2" });
-        await forgetSession("s1");
-        await expect(loadAccount()).resolves.toEqual({ email: "me@example.com", sessionId: "s2" });
     });
 
     test("ignores a stored account it cannot read", async () => {

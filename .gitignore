@@ -41,5 +41,6 @@ frontend/blob-report/
 
 # Extension - build de test et résultats E2E
 extension/dist-e2e/
+extension/aegis-extension.zip
 extension/test-results/
 extension/playwright-report/

@@ -18,8 +18,6 @@ export const IDLE_LOCK_MS = 10 * 60_000;
 export interface AccountStore {
     load(): Promise<RememberedAccount | null>;
     save(account: RememberedAccount): Promise<void>;
-    /** N'oublie que cette session : une plus récente a pu la remplacer. */
-    forgetSession(sessionId: string): Promise<void>;
 }
 
 export interface VaultSessionDeps {
@@ -51,7 +49,7 @@ interface Unlocked {
     kind: "unlocked";
     email: string;
     session: ExtensionSession;
-    keys: DerivedKeys;
+    masterKey: DerivedKeys["masterKey"];
     vault: VaultData;
 }
 type State = { kind: "locked" } | { kind: "unlocking" } | Unlocked;
@@ -90,9 +88,8 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
     async function closeSession(session: ExtensionSession): Promise<void> {
         try {
             await api.logout(session.refreshToken);
-            await store.forgetSession(session.sessionId);
         } catch (err) {
-            // L'id reste mémorisé : la prochaine connexion remplacera la session.
+            // La prochaine connexion remplacera la session.
             console.warn("[aegis] Session non fermée côté serveur.", err);
         }
     }
@@ -111,11 +108,11 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
         if (state.kind === "unlocked" && idle) void lock();
     }
 
-    async function openVault(session: ExtensionSession, keys: DerivedKeys): Promise<VaultData> {
+    async function openVault(session: ExtensionSession, masterKey: DerivedKeys["masterKey"]): Promise<VaultData> {
         const payload = await api.fetchVault(session.accessToken);
         if (!payload) return EMPTY_VAULT;
         try {
-            return await decryptVault(payload, keys.masterKey);
+            return await decryptVault(payload, masterKey);
         } catch (cause) {
             throw new UserFacingError("Coffre illisible. Mettez l'extension à jour, ou ouvrez Aegis sur le site.", { cause });
         }
@@ -137,17 +134,17 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
         const email = rawEmail.trim().toLowerCase();
         let session: ExtensionSession | null = null;
         try {
-            const keys = await deriveAccountKeys(password, email, await api.fetchSalt(email));
+            const { masterKey, authKeyHex } = await deriveAccountKeys(password, email, await api.fetchSalt(email));
             const previousSessionId = (await store.load())?.sessionId ?? null;
             checkNotCancelled();
-            session = await api.login({ email, authKeyHex: keys.authKeyHex, previousSessionId });
+            session = await api.login({ email, authKeyHex, previousSessionId });
             checkNotCancelled();
             await store.save({ email, sessionId: session.sessionId });
-            const vault = await openVault(session, keys);
+            const vault = await openVault(session, masterKey);
             checkNotCancelled();
 
             lastUsedAt = now();
-            setState({ kind: "unlocked", email, session, keys, vault });
+            setState({ kind: "unlocked", email, session, masterKey, vault });
             return describe(state);
         } catch (err) {
             if (isCurrent()) setState(LOCKED);
@@ -175,12 +172,12 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
 
     async function fetchLatestVault(from: Unlocked): Promise<VaultData> {
         try {
-            return await openVault(from.session, from.keys);
+            return await openVault(from.session, from.masterKey);
         } catch (err) {
             if (!isUnauthorized(err)) throw err;
         }
         // Jeton d'accès expiré (15 min), ou session révoquée : le refresh tranche.
-        return openVault(await renewSession(from), from.keys);
+        return openVault(await renewSession(from), from.masterKey);
     }
 
     async function performSync(): Promise<VaultStatus> {
@@ -194,8 +191,6 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
             return describe(state);
         } catch (err) {
             if (!isUnauthorized(err) || !opened(sessionId)) throw err;
-            // L'id reste mémorisé : après une réponse de renouvellement perdue,
-            // la session existe encore, et la prochaine connexion la remplacera.
             setState(LOCKED);
             throw new UserFacingError("Votre session a été fermée. Déverrouillez à nouveau le coffre.");
         }

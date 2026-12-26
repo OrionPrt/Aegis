@@ -30,7 +30,7 @@ export const SESSION_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // pris pour un vol : deux requêtes parties en même temps avec le même cookie.
 export const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
-/** Session valide retournée par validateRefreshToken / findActiveSession. */
+/** Session valide retournée par validateRefreshToken. */
 export interface ActiveSession {
     sessionId:   string;
     userId:      string;
@@ -243,16 +243,17 @@ async function revokeOnReplay(lookupToken: string): Promise<void> {
 }
 
 /**
- * Indique si la session existe encore, appartient à cet utilisateur et n'a
- * pas expiré. Utilisée par requireAuth : un access token ne vaut que tant
- * que sa session existe.
+ * Client de la session si elle existe encore, appartient à cet utilisateur et
+ * n'a pas expiré ; null sinon. Utilisée par requireAuth : un access token ne
+ * vaut que tant que sa session existe.
  */
-export async function findActiveSession(sessionId: string, userId: string): Promise<boolean> {
+export async function findActiveSessionClient(sessionId: string, userId: string): Promise<SessionClient | null> {
     const session = await prisma.session.findUnique({
         where:  { id: sessionId },
-        select: { userId: true, expiresAt: true, createdAt: true },
+        select: { userId: true, expiresAt: true, createdAt: true, client: true },
     });
-    return !!session && session.userId === userId && !isExpired(session);
+    if (!session || session.userId !== userId || isExpired(session)) return null;
+    return session.client;
 }
 
 /**

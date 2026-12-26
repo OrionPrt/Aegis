@@ -44,7 +44,8 @@ complète : voir **[docs/](./docs/README.md)**.
 | [docs/security-model.md](./docs/security-model.md) | Chiffrement, sessions, protections anti-abus |
 | [docs/api-reference.md](./docs/api-reference.md) | Référence des routes de l'API |
 | [docs/frontend-guide.md](./docs/frontend-guide.md) | Pages et modules du frontend |
-| [docs/extension.md](./docs/extension.md) | Extension navigateur (en cours de développement) |
+| [docs/extension.md](./docs/extension.md) | Extension navigateur Chrome / Edge |
+| [docs/extension-store.md](./docs/extension-store.md) | Publication de l'extension sur le Chrome Web Store |
 | [docs/deployment.md](./docs/deployment.md) | Variables d'environnement et déploiement |
 | [docs/testing.md](./docs/testing.md) | Tests unitaires, intégration, E2E |
 | [BACKUP.md](./BACKUP.md) | Sauvegardes et restauration de la base de données |

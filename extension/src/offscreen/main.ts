@@ -1,4 +1,4 @@
-import { announceStatus, forgetSession, listen, loadAccount, saveAccount } from "../shared/messages";
+import { announceStatus, listen, loadAccount, saveAccount } from "../shared/messages";
 import { createApiClient } from "./api-client";
 import { copySecret } from "./clipboard";
 import { createVaultSession } from "./vault-session";
@@ -8,7 +8,7 @@ const IDLE_CHECK_INTERVAL_MS = 15_000;
 
 const session = createVaultSession({
     api:      createApiClient(__AEGIS_ORIGIN__),
-    store:    { load: loadAccount, save: saveAccount, forgetSession },
+    store:    { load: loadAccount, save: saveAccount },
     now:      Date.now,
     onChange: announceStatus,
 });

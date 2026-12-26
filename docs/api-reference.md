@@ -131,6 +131,8 @@ la forme du payload, jamais le contenu (opaque et chiffré).
 
 ### `GET /api/vault` 🔒
 
+Seule route 🔒 ouverte aux sessions de l'extension ; les autres leur répondent 403.
+
 ```json
 // Vault existant
 { "vault": { "ciphertext": "<base64>", "iv": "<base64>" }, "version": 3, "updatedAt": 1234567890000 }
@@ -181,8 +183,7 @@ Toutes protégées (🔒).
 ### `GET /api/sessions` 🔒
 
 Liste les sessions actives (non expirées) de l'utilisateur, avec un flag
-`isCurrent` (déterminé par correspondance IP + user-agent avec la requête en
-cours - une heuristique, pas une identité cryptographique).
+`isCurrent` (la session dont l'id figure dans l'access token de la requête, `sid`).
 
 ```json
 {

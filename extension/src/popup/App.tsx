@@ -28,6 +28,7 @@ export function App() {
             )}
             <footer>
                 <a href={__AEGIS_ORIGIN__} target="_blank" rel="noreferrer">Ouvrir Aegis</a>
+                <a href={`${__AEGIS_ORIGIN__}/privacy`} target="_blank" rel="noreferrer">Confidentialité</a>
             </footer>
         </main>
     );

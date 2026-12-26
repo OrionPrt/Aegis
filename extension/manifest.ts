@@ -25,7 +25,7 @@ export function buildManifest(origin: string, version: string): chrome.runtime.M
     return {
         manifest_version: 3,
         name:             "Aegis",
-        description:      "Votre coffre-fort Aegis dans le navigateur.",
+        description:      "Retrouvez vos mots de passe Aegis dans le navigateur : cherchez, copiez, remplissez en un clic. Chiffrement de bout en bout.",
         version,
         // chrome.runtime.getContexts()
         minimum_chrome_version: "116",

@@ -27,9 +27,11 @@ export type VaultStatus =
 /**
  * Compte et session de la dernière connexion, seules données gardées sur
  * disque. `sessionId` ne donne aucun accès : le serveur s'en sert pour
- * remplacer une session que la fermeture du navigateur a laissée ouverte.
+ * remplacer une session restée ouverte (navigateur fermé, réponse perdue). Il
+ * est gardé même après une déconnexion réussie : nommer une session disparue
+ * est sans effet.
  */
 export interface RememberedAccount {
     email: string;
-    sessionId: string | null;
+    sessionId: string;
 }

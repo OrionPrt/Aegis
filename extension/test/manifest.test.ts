@@ -14,6 +14,11 @@ describe("manifest", () => {
         expect(manifest).not.toHaveProperty("web_accessible_resources");
     });
 
+    test("fits the Chrome Web Store limits", () => {
+        expect(manifest.description?.length).toBeLessThanOrEqual(132);
+        expect(manifest.version).toMatch(/^\d+(\.\d+){0,3}$/);
+    });
+
     test("only lets its pages run their own code and talk to Aegis", () => {
         const csp = manifest.content_security_policy?.extension_pages ?? "";
         expect(csp).toContain("default-src 'none'");
