@@ -290,3 +290,18 @@ user-agent) :
   uniquement si l'utilisateur a déjà eu au moins une connexion réussie
   auparavant ET que cette IP précise n'a jamais été vue sur un login réussi ;
   jamais de notification sur la toute première connexion après inscription.
+
+## Recherche automatique de failles
+
+`.github/workflows/security.yml` lance trois contrôles :
+
+- **Failles connues** (`npm audit`) : chaque lundi, sur toutes les dépendances.
+  Échoue à partir de la gravité « high » ; GitHub prévient alors par email.
+- **Dépendances ajoutées** : sur chaque PR, échoue si elle introduit une
+  dépendance vulnérable (« high » ou plus). Une faille publiée entre-temps
+  ailleurs ne bloque pas une PR sans rapport.
+- **CodeQL** : sur chaque PR, sur `main` et chaque lundi, cherche des failles
+  dans le code et dans les workflows. Résultats dans l'onglet Security du dépôt.
+
+Un scan à la demande se lance depuis l'onglet Actions. Pour corriger une
+dépendance : `npm audit fix`, jamais `--force`, puis relancer les tests.
