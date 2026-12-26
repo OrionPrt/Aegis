@@ -12,6 +12,12 @@ export interface LoginSummary {
 /** Ce que le popup peut faire copier ; la valeur elle-même ne lui parvient pas. */
 export type CopyableField = "username" | "password" | "totp";
 
+/** Ce qui est écrit dans la page. Un champ absent du coffre est vide. */
+export interface Credentials {
+    username: string;
+    password: string;
+}
+
 /** État du coffre tel que le popup le voit : jamais de clé, de jeton ni de secret. */
 export type VaultStatus =
     | { state: "locked" }

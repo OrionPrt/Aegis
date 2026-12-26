@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { VaultEntryExtended } from "../../../frontend/src/pages/vault/types";
-import { listLogins, readField } from "./logins";
+import { listLogins, readCredentials, readField } from "./logins";
 
 const base = { createdAt: 1, updatedAt: 1 };
 // Secret et instant du vecteur de test de la RFC 6238 (SHA-1).
@@ -24,6 +24,22 @@ describe("listLogins", () => {
             id: "1", label: "GitHub", username: "octo", url: "https://github.com", tags: ["dev"], hasPassword: true, hasTotp: true,
         });
         expect(JSON.stringify(logins)).not.toMatch(/SECRET|GEZDG|4111/);
+    });
+});
+
+describe("readCredentials", () => {
+    test("gives the username and password of the page's login, and nothing else", () => {
+        expect(readCredentials(vault, "1", "https://github.com/login")).toEqual({ username: "octo", password: "SECRET-PASSWORD" });
+    });
+
+    test.each([
+        ["another site", "1", "https://evil.example/", "pas enregistrée pour ce site"],
+        ["the HTTP version of the site", "1", "http://github.com/", "pas enregistrée pour ce site"],
+        ["a login without an address", "4", "https://github.com/", "pas enregistrée pour ce site"],
+        ["a deleted login", "gone", "https://github.com/", "n'existe plus"],
+        ["a card", "2", "https://github.com/", "n'existe plus"],
+    ])("refuses %s", (_name, id, pageUrl, message) => {
+        expect(() => readCredentials(vault, id, pageUrl)).toThrow(message);
     });
 });
 

@@ -7,7 +7,7 @@ describe("manifest", () => {
     // Toute permission de plus doit être un choix : elle s'affiche à
     // l'installation et Chrome désactive l'extension jusqu'à son acceptation.
     test("asks for the strict minimum", () => {
-        expect(manifest.permissions).toEqual(["storage", "offscreen", "idle", "clipboardWrite"]);
+        expect(manifest.permissions).toEqual(["storage", "offscreen", "idle", "clipboardWrite", "activeTab", "scripting"]);
         expect(manifest.host_permissions).toEqual(["https://www.aegis-protect.fr/*"]);
         expect(manifest).not.toHaveProperty("content_scripts");
         expect(manifest).not.toHaveProperty("externally_connectable");

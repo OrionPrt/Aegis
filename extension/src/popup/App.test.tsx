@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { installFakeChrome } from "../../test/fake-chrome";
 import { UserFacingError } from "../shared/errors";
-import { announceStatus, listen, type CopyRequest, type VaultRequest } from "../shared/messages";
+import { announceStatus, listen, type CopyRequest, type CredentialsRequest, type VaultRequest } from "../shared/messages";
 import type { LoginSummary, RememberedAccount, VaultStatus } from "../shared/status";
 import { App } from "./App";
 
@@ -11,16 +11,22 @@ const GITHUB: LoginSummary = { id: "1", label: "GitHub", username: "octo", url: 
 const BANK: LoginSummary = { id: "2", label: "Banque", username: "", url: "", tags: [], hasPassword: true, hasTotp: false };
 const UNLOCKED: VaultStatus = { state: "unlocked", email: "me@example.com", logins: [GITHUB, BANK] };
 
-function setup(options: { status?: VaultStatus; account?: RememberedAccount } = {}) {
-    const vault = vi.fn<(request: VaultRequest | CopyRequest) => VaultStatus | undefined | Promise<VaultStatus>>(
+function setup(options: { status?: VaultStatus; account?: RememberedAccount; pageUrl?: string } = {}) {
+    if (options.pageUrl) fake.activeTab.url = options.pageUrl;
+    const fill = vi.fn();
+    const vault = vi.fn<(request: VaultRequest | CopyRequest | CredentialsRequest) => VaultStatus | undefined | Promise<VaultStatus>>(
         () => options.status ?? { state: "locked" });
     listen("offscreen", vault);
-    listen("background", (request) => request.type === "load-account" ? options.account ?? null : undefined);
+    listen("background", (request) => {
+        if (request.type === "fill") return fill(request.tabId, request.loginId);
+        return request.type === "load-account" ? options.account ?? null : undefined;
+    });
     render(<App />);
-    return { vault, user: userEvent.setup() };
+    return { vault, fill, user: userEvent.setup() };
 }
 
-beforeEach(() => { installFakeChrome(); });
+let fake: ReturnType<typeof installFakeChrome>;
+beforeEach(() => { fake = installFakeChrome(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("popup", () => {
@@ -135,6 +141,36 @@ describe("popup", () => {
         await user.click(button);
         expect(await screen.findByRole("alert")).toHaveTextContent("Ce champ est vide.");
         expect(screen.queryByText(/^Copié/)).not.toBeInTheDocument();
+    });
+
+    test("offers first, and only for them, to fill the logins of the page", async () => {
+        const close = vi.spyOn(window, "close").mockImplementation(() => {});
+        const other = { ...BANK, id: "3", label: "Autre", url: "https://github.com.evil.com" };
+        const { fill, user } = setup({ status: { ...UNLOCKED, logins: [BANK, other, GITHUB] }, pageUrl: "https://github.com/login" });
+        const button = await screen.findByRole("button", { name: /^Remplir/ });
+        expect(button).toHaveAccessibleName("Remplir avec GitHub");
+        expect(screen.getByRole("heading", { name: "Pour github.com" })).toBeInTheDocument();
+        expect(screen.getAllByRole("listitem").map((li) => li.querySelector(".login-label")?.textContent))
+            .toEqual(["GitHub", "Banque", "Autre"]);
+        await user.click(button);
+        expect(fill).toHaveBeenCalledWith(7, "1");
+        await vi.waitFor(() => expect(close).toHaveBeenCalled());
+    });
+
+    test("stays open to say why the page was not filled", async () => {
+        const close = vi.spyOn(window, "close").mockImplementation(() => {});
+        close.mockClear();
+        const { fill, user } = setup({ status: UNLOCKED, pageUrl: "https://github.com/login" });
+        fill.mockImplementation(() => { throw new UserFacingError("Aucun champ de connexion trouvé."); });
+        await user.click(await screen.findByRole("button", { name: "Remplir avec GitHub" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Aucun champ de connexion trouvé.");
+        expect(close).not.toHaveBeenCalled();
+    });
+
+    test("offers to fill nothing on a page it cannot read", async () => {
+        setup({ status: UNLOCKED });
+        await screen.findByText("GitHub");
+        expect(screen.queryByRole("button", { name: /^Remplir/ })).not.toBeInTheDocument();
     });
 
     test("a slow sync that fails after locking shows nothing on the form", async () => {

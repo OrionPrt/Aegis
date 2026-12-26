@@ -301,6 +301,7 @@ describe("createVaultSession", () => {
 
         test("gives nothing once locked or idle for too long", async () => {
             const { session, advance } = setup();
+            await expect(session.credentials("e1", "https://bank.com")).rejects.toThrow("verrouillé");
             await expect(session.read("e1", "password")).rejects.toThrow("verrouillé");
             await session.unlock(EMAIL, PASSWORD);
             advance(IDLE_LOCK_MS);

@@ -2,6 +2,7 @@
  * Messages entre les trois contextes de l'extension :
  *
  *   popup ──► offscreen        déverrouiller, verrouiller, lire l'état, copier
+ *   background ──► offscreen   lire de quoi remplir une page
  *   popup, offscreen ──► background   ce que seul le service worker peut faire
  *   offscreen ──► popup        changement d'état
  *
@@ -10,7 +11,7 @@
  */
 
 import { UserFacingError, reportError } from "./errors";
-import type { CopyableField, RememberedAccount, VaultStatus } from "./status";
+import type { CopyableField, Credentials, RememberedAccount, VaultStatus } from "./status";
 
 export type VaultRequest =
     | { type: "status" }
@@ -20,8 +21,11 @@ export type VaultRequest =
 
 export interface CopyRequest { type: "copy"; loginId: string; field: CopyableField; }
 
+export interface CredentialsRequest { type: "credentials"; loginId: string; pageUrl: string; }
+
 export type BackgroundRequest =
     | { type: "ensure-offscreen" }
+    | { type: "fill"; tabId: number; loginId: string }
     | { type: "load-account" }
     | { type: "save-account"; account: RememberedAccount }
     | { type: "forget-session"; sessionId: string };
@@ -29,7 +33,7 @@ export type BackgroundRequest =
 export interface StatusChanged { type: "status-changed"; status: VaultStatus; }
 
 interface Requests {
-    offscreen:  VaultRequest | CopyRequest;
+    offscreen:  VaultRequest | CopyRequest | CredentialsRequest;
     background: BackgroundRequest;
     popup:      StatusChanged;
 }
@@ -87,6 +91,16 @@ export async function askVault(request: VaultRequest): Promise<VaultStatus> {
 /** Le document offscreen écrit lui-même dans le presse-papiers. */
 export async function copyField(loginId: string, field: CopyableField): Promise<void> {
     await send("offscreen", { type: "copy", loginId, field });
+}
+
+/** Refusé si la connexion n'est pas enregistrée pour cette page. */
+export async function readCredentials(loginId: string, pageUrl: string): Promise<Credentials> {
+    return await send("offscreen", { type: "credentials", loginId, pageUrl }) as Credentials;
+}
+
+/** Le service worker remplit la page : rien ne revient au popup. */
+export async function fillTab(tabId: number, loginId: string): Promise<void> {
+    await send("background", { type: "fill", tabId, loginId });
 }
 
 export async function ensureOffscreen(): Promise<void> {

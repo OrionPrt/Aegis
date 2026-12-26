@@ -71,7 +71,9 @@ DATABASE_URL="$DATABASE_URL" DIRECT_URL="$DIRECT_URL" RESEND_API_KEY="" NODE_ENV
 ```
 
 Le test E2E construit l'extension pour `localhost:3000` (`extension/dist-e2e`),
-la charge dans Chromium et lit un coffre enregistré par le site.
+la charge dans Chromium et lit un coffre enregistré par le site. Le remplissage
+part d'un vrai clic sur l'icône (`extension/e2e/icon-popup.ts`), seul moyen
+d'obtenir la permission `activeTab` comme chez l'utilisateur.
 
 ### Nettoyage
 
