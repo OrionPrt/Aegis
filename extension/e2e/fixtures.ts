@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { test as base, chromium, type BrowserContext, type Page, type Worker } from "@playwright/test";
+import { clickExtensionIcon, type IconPopup } from "./icon-popup.js";
 
 const EXTENSION_DIR = fileURLToPath(new URL("../dist-e2e", import.meta.url));
 
@@ -8,6 +9,8 @@ interface Fixtures {
     worker: Worker;
     /** Ouvre le popup dans un onglet : même page que derrière l'icône. */
     openPopup: () => Promise<Page>;
+    /** Clique sur l'icône de l'extension depuis cette page, ce qui lui en donne l'accès. */
+    clickIcon: (page: Page) => Promise<IconPopup>;
 }
 
 export const test = base.extend<Fixtures>({
@@ -16,7 +19,9 @@ export const test = base.extend<Fixtures>({
         const context = await chromium.launchPersistentContext("", {
             channel: "chromium", // le « headless shell » par défaut ne charge pas d'extension
             baseURL: "http://localhost:5173",
-            args:    [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`],
+            args:    [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`,
+                // Pour simuler le clic sur l'icône (voir icon-popup.ts)
+                "--enable-unsafe-extension-debugging"],
         });
         await provide(context);
         await context.close();
@@ -31,6 +36,10 @@ export const test = base.extend<Fixtures>({
             await page.goto(popupUrl);
             return page;
         });
+    },
+    clickIcon: async ({ context, worker }, provide) => {
+        const popupUrl = new URL("/popup.html", worker.url()).href;
+        await provide((page) => clickExtensionIcon(context, page, popupUrl));
     },
 });
 

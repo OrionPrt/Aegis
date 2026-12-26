@@ -6,6 +6,12 @@ export const EXTENSION_URL = `chrome-extension://${EXTENSION_ID}/`;
 type Sender = chrome.runtime.MessageSender;
 type Listener = (message: unknown, sender: Sender, sendResponse: (reply: unknown) => void) => boolean;
 
+export interface Injection {
+    target: { tabId: number; frameIds?: number[]; documentIds?: string[] };
+    func: (...args: never[]) => unknown;
+    args?: unknown[];
+}
+
 /** Ce que l'extension utilise de l'API chrome, avec de vrais échanges de messages. */
 export function installFakeChrome() {
     const listeners = new Set<Listener>();
@@ -26,7 +32,14 @@ export function installFakeChrome() {
         offscreenDocuments += 1;
     });
 
+    /** Onglet actif ; sans adresse tant que activeTab n'est pas accordée. */
+    const activeTab: { id: number; url?: string } = { id: 7 };
+    const executeScript = vi.fn<(injection: Injection) => Promise<{ result: unknown; documentId: string }[]>>(
+        async () => { throw new Error("Cannot access contents of the page."); });
+
     vi.stubGlobal("chrome", {
+        tabs:      { query: async () => [{ ...activeTab }] },
+        scripting: { executeScript },
         runtime: {
             id:          EXTENSION_ID,
             getURL:      (path: string) => EXTENSION_URL + path,
@@ -46,6 +59,8 @@ export function installFakeChrome() {
 
     return {
         stored,
+        activeTab,
+        executeScript,
         createDocument,
         deliver,
         emitIdleState: (state: string) => { for (const listener of idleListeners) listener(state); },

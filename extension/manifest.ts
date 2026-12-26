@@ -32,7 +32,7 @@ export function buildManifest(origin: string, version: string): chrome.runtime.M
         icons:      icons(),
         action:     { default_popup: "popup.html", default_title: "Aegis", default_icon: icons() },
         background: { service_worker: "service-worker.js", type: "module" },
-        permissions:      ["storage", "offscreen", "idle", "clipboardWrite"],
+        permissions:      ["storage", "offscreen", "idle", "clipboardWrite", "activeTab", "scripting"],
         host_permissions: [`${origin}/*`],
         content_security_policy: {
             extension_pages: [

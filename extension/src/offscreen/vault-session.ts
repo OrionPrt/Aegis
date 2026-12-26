@@ -7,9 +7,9 @@
 import { decryptVault, deriveKeys, type DerivedKeys } from "../../../frontend/src/lib/crypto";
 import { EMPTY_VAULT, type VaultData } from "../../../frontend/src/lib/vault-format";
 import { ApiError, UserFacingError } from "../shared/errors";
-import type { CopyableField, RememberedAccount, VaultStatus } from "../shared/status";
+import type { CopyableField, Credentials, RememberedAccount, VaultStatus } from "../shared/status";
 import type { ApiClient, ExtensionSession, SaltResponse } from "./api-client";
-import { listLogins, readField } from "./logins";
+import { listLogins, readCredentials, readField } from "./logins";
 
 /** Sans utiliser l'extension pendant ce délai : verrouillage (comme le site). */
 export const IDLE_LOCK_MS = 10 * 60_000;
@@ -41,6 +41,8 @@ export interface VaultSession {
     sync(): Promise<VaultStatus>;
     /** Valeur à copier. La lire compte comme une utilisation. */
     read(loginId: string, field: CopyableField): Promise<string>;
+    /** De quoi remplir cette page, si la connexion est la sienne. Compte comme une utilisation. */
+    credentials(loginId: string, pageUrl: string): Promise<Credentials>;
     lock(): Promise<VaultStatus>;
     lockIfIdle(): void;
 }
@@ -199,6 +201,13 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
         }
     }
 
+    function openedVault(): VaultData {
+        lockIfIdle();
+        if (state.kind !== "unlocked") throw new UserFacingError("Le coffre est verrouillé.");
+        lastUsedAt = now();
+        return state.vault;
+    }
+
     // Une seule à la fois : un refresh token ne s'échange qu'une fois.
     let syncing: Promise<VaultStatus> | null = null;
 
@@ -208,10 +217,10 @@ export function createVaultSession({ api, store, now, onChange }: VaultSessionDe
             return syncing;
         },
         async read(loginId, field) {
-            lockIfIdle();
-            if (state.kind !== "unlocked") throw new UserFacingError("Le coffre est verrouillé.");
-            lastUsedAt = now();
-            return readField(state.vault, loginId, field, now());
+            return readField(openedVault(), loginId, field, now());
+        },
+        async credentials(loginId, pageUrl) {
+            return readCredentials(openedVault(), loginId, pageUrl);
         },
         status() {
             lockIfIdle();

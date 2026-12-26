@@ -12,15 +12,22 @@ interface LoginRowProps {
     login: LoginSummary;
     copied: CopyableField | null;
     onCopy: (loginId: string, field: CopyableField) => void;
+    /** Absent si la connexion n'est pas celle de la page ouverte. */
+    onFill?: () => void;
 }
 
-export function LoginRow({ login, copied, onCopy }: LoginRowProps) {
+export function LoginRow({ login, copied, onCopy, onFill }: LoginRowProps) {
     return (
         <li className="login">
             <div className="login-text">
                 <span className="login-label" title={login.label}>{login.label}</span>
                 <span className="login-username" title={login.username}>{login.username}</span>
             </div>
+            {onFill && (login.username || login.hasPassword) && (
+                <button type="button" className="primary fill" aria-label={`Remplir avec ${login.label}`} onClick={onFill}>
+                    Remplir
+                </button>
+            )}
             {FIELDS.filter(({ has }) => has(login)).map(({ field, label, Icon }) => (
                 <button
                     key={field} type="button" className={`icon-btn ${copied === field ? "copied" : ""}`}

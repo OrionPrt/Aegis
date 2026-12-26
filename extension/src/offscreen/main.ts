@@ -20,6 +20,7 @@ listen("offscreen", async (request) => {
         case "status": return session.status();
         case "sync":   return session.sync();
         case "copy":   return copySecret(await session.read(request.loginId, request.field));
+        case "credentials": return session.credentials(request.loginId, request.pageUrl);
         case "unlock": return session.unlock(request.email, request.password);
         case "lock":   return session.lock();
     }
