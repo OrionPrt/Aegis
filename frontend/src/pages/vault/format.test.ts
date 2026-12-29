@@ -51,10 +51,15 @@ describe("countByCategory", () => {
 });
 
 describe("entrySubtitle / getInitial", () => {
-    it("shows the masked last 4 digits for a card, the first line for a note, the username otherwise", () => {
+    it("shows the masked last 4 digits for a card, the username for a login", () => {
         expect(entrySubtitle(ENTRIES[1])).toBe("•••• 1111");
-        expect(entrySubtitle(ENTRIES[2])).toBe("Code du wifi");
         expect(entrySubtitle(ENTRIES[0])).toBe("me@example.com");
+    });
+
+    it("never shows the content of a note", () => {
+        expect(entrySubtitle(ENTRIES[2])).toBe("");
+        expect(entrySubtitle(entry({ category: "note", notes: "\nCode du wifi" }))).toBe("");
+        expect(entrySubtitle(entry({ category: "note" }))).toBe("");
     });
 
     it("falls back to '?' for an empty label", () => {
