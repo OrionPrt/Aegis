@@ -35,9 +35,8 @@ export function entrySubtitle(entry: VaultEntryExtended): string {
         const exp = entry.cardExpiry ? ` · ${formatExpiry(entry.cardExpiry)}` : "";
         return l4 ? `•••• ${l4}${exp}` : "Carte";
     }
-    if (entry.category === "note") {
-        return entry.notes?.split("\n")[0].slice(0, 48) || "Note vide";
-    }
+    // Le contenu d'une note ne s'affiche qu'une fois la note ouverte.
+    if (entry.category === "note") return "";
     return entry.username ?? "";
 }
 
